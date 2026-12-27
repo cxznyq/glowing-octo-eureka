@@ -45,7 +45,11 @@ export async function onRequestPost(context) {
             // Read the current identity and latest leave defaults in one database request.
             var template = await context.env.DB.prepare(`SELECT students.*, records.token_hash,
                 records.leave_type, records.need_leave_school, records.approver,
-                records.reason, records.destination, records.start_at, records.end_at
+                records.reason, records.destination, records.start_at, records.end_at,
+                records.rule_text, records.rule_enabled_at, records.rule_operator,
+                records.notice_text, records.approval_steps, records.emergency_contact,
+                records.cc_recipients, records.destination_detail,
+                records.cancellation_status, records.cancellation_location
                 FROM students LEFT JOIN leave_share_records AS records ON records.rowid = (
                     SELECT rowid FROM leave_share_records WHERE student_id = students.student_id
                     ORDER BY created_at DESC, rowid DESC LIMIT 1
@@ -72,14 +76,21 @@ export async function onRequestPost(context) {
         var insert = context.env.DB.prepare(`INSERT INTO leave_share_records (
             token_hash, share_id, name, short_name, student_id, gender, grade, college,
             major, class_name, dorm, leave_type, need_leave_school, approver, reason,
-            destination, status, start_at, end_at, created_at, updated_at, attachments_json
+            destination, status, start_at, end_at, created_at, updated_at, attachments_json,
+            rule_text, rule_enabled_at, rule_operator, notice_text, approval_steps,
+            emergency_contact, cc_recipients, destination_detail,
+            cancellation_status, cancellation_location
         ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13,
-            ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?20, ?21)`)
+            ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?20, ?21,
+            ?22, ?23, ?24, ?25, ?26, ?27, ?28, ?29, ?30, ?31)`)
             .bind(tokenHash, shareId, record.name, record.shortName, record.studentId,
                 record.gender, record.grade, record.college, record.major, record.className,
                 record.dorm, record.leaveType, record.needLeaveSchool ? 1 : 0,
                 record.approver, record.reason, record.destination, record.status,
-                record.startAt, record.endAt, now, attachments.json);
+                record.startAt, record.endAt, now, attachments.json,
+                record.ruleText, record.ruleEnabledAt, record.ruleOperator, record.noticeText,
+                record.approvalSteps, record.emergencyContact, record.ccRecipients,
+                record.destinationDetail, record.cancellationStatus, record.cancellationLocation);
         var statements = [];
         if (input.createStudent === true) {
             statements.push(context.env.DB.prepare(`INSERT INTO students

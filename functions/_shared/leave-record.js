@@ -1,10 +1,12 @@
 import { attachmentManifest } from './leave-attachments.js';
+import {
+    DEFAULT_APPROVAL_STEPS, DEFAULT_CC_RECIPIENTS, DEFAULT_DESTINATION_DETAIL,
+    DEFAULT_EMERGENCY_CONTACT, DEFAULT_NOTICE_TEXT, DEFAULT_RULE_ENABLED_AT,
+    DEFAULT_RULE_OPERATOR, DEFAULT_RULE_TEXT
+} from './leave-presentation.js';
 
 export var ID_PATTERN = /^[0-9a-f]{32}$/i;
 var ALLOWED_STATUSES = new Set(['approved', 'pending', 'rejected']);
-// Fixed demonstration metadata is independent of individual records.
-var RULE_ENABLED_AT = '2026-01-01T00:00:00.000Z';
-var RULE_OPERATOR = '演示管理员';
 
 async function measure(timings, name, operation) {
     var startedAt = performance.now();
@@ -44,8 +46,16 @@ function toPublicRecord(row, id) {
         startAt: row.start_at,
         endAt: row.end_at,
         attachments: attachmentManifest(row, id),
-        ruleEnabledAt: RULE_ENABLED_AT,
-        ruleOperator: RULE_OPERATOR
+        ruleText: row.rule_text || DEFAULT_RULE_TEXT,
+        ruleEnabledAt: row.rule_enabled_at || DEFAULT_RULE_ENABLED_AT,
+        ruleOperator: row.rule_operator || DEFAULT_RULE_OPERATOR,
+        noticeText: row.notice_text ?? DEFAULT_NOTICE_TEXT,
+        approvalSteps: Number(row.approval_steps) || DEFAULT_APPROVAL_STEPS,
+        emergencyContact: row.emergency_contact || DEFAULT_EMERGENCY_CONTACT,
+        ccRecipients: row.cc_recipients || DEFAULT_CC_RECIPIENTS,
+        destinationDetail: row.destination_detail || DEFAULT_DESTINATION_DETAIL,
+        cancellationStatus: row.cancellation_status || '',
+        cancellationLocation: row.cancellation_location || ''
     };
 }
 
@@ -65,7 +75,10 @@ export async function readLeaveRecord(id, env, timings = {}) {
                 name, short_name, student_id, gender, grade, college, major,
                 class_name, dorm, leave_type, need_leave_school, approver,
                 reason, destination, status, start_at, end_at, created_at,
-                expires_at, attachments_json
+                expires_at, attachments_json, rule_text, rule_enabled_at,
+                rule_operator, notice_text, approval_steps, emergency_contact,
+                cc_recipients, destination_detail, cancellation_status,
+                cancellation_location
              FROM leave_share_records
              WHERE token_hash = ?1 AND revoked_at IS NULL
              LIMIT 1`

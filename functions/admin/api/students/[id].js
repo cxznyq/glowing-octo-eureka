@@ -36,13 +36,19 @@ export async function onRequestPut(context) {
             name = ?1, short_name = ?2, student_id = ?3, gender = ?4, grade = ?5,
             college = ?6, major = ?7, class_name = ?8, dorm = ?9, leave_type = ?10,
             need_leave_school = ?11, approver = ?12, reason = ?13, destination = ?14,
-            status = ?15, start_at = ?16, end_at = ?17, updated_at = ?18, attachments_json = ?19
-            WHERE token_hash = ?20`)
+            status = ?15, start_at = ?16, end_at = ?17, updated_at = ?18, attachments_json = ?19,
+            rule_text = ?20, rule_enabled_at = ?21, rule_operator = ?22, notice_text = ?23,
+            approval_steps = ?24, emergency_contact = ?25, cc_recipients = ?26,
+            destination_detail = ?27, cancellation_status = ?28, cancellation_location = ?29
+            WHERE token_hash = ?30`)
             .bind(record.name, record.shortName, record.studentId, record.gender,
                 record.grade, record.college, record.major, record.className, record.dorm,
                 record.leaveType, record.needLeaveSchool ? 1 : 0, record.approver,
                 record.reason, record.destination, record.status, record.startAt,
-                record.endAt, now, attachments.json, row.token_hash);
+                record.endAt, now, attachments.json, record.ruleText, record.ruleEnabledAt,
+                record.ruleOperator, record.noticeText, record.approvalSteps,
+                record.emergencyContact, record.ccRecipients, record.destinationDetail,
+                record.cancellationStatus, record.cancellationLocation, row.token_hash);
         var auditRow = { ...row, student_id: record.studentId, name: record.name };
         await context.env.DB.batch([...attachmentStatements(context.env.DB, row.token_hash, attachments, row),
             update, auditStatement(context.env.DB, user, 'update', auditRow)]);

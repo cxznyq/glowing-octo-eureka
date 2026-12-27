@@ -379,3 +379,20 @@ details.editor-section > summary > span { font-weight: 400; font-size: 12px; col
 .attachment-controls .attachment-hint { margin: 0; }
 .attachment-message { margin: 12px 0 0; color: #536f6c; font-size: 12px; line-height: 1.7; }
 .attachment-message.is-error { color: #95524c; }
+
+/* Share dialog: QR code + forwardable link */
+#shareDialog { width: min(700px, calc(100% - 32px)); }
+.share-layout { display: grid; grid-template-columns: 232px minmax(0, 1fr); gap: 24px; padding: 26px; align-items: center; min-height: 0; overflow-y: auto; }
+.share-qr-panel { display: flex; flex-direction: column; align-items: center; gap: 12px; min-width: 0; }
+.share-qr { width: 100%; max-width: 224px; aspect-ratio: 1; padding: 10px; background: #fff; border: 1px solid #d9e2d4; border-radius: 16px; box-shadow: 0 10px 24px #183c4620; }
+.share-qr svg { display: block; width: 100%; height: auto; shape-rendering: crispEdges; }
+.share-qr-caption { margin: 0; color: #536f6c; font-size: 12.5px; line-height: 1.7; text-align: center; }
+.share-qr-download { min-height: 34px; padding: 0 12px; font-size: 12px; }
+.share-link-panel { display: grid; gap: 12px; align-content: center; min-width: 0; }
+.share-link-panel textarea { min-height: 120px; font-size: 12px; }
+.share-link-hint { margin: 0; color: #6b8176; font-size: 12px; line-height: 1.7; }
+@media (max-width: 640px) {
+    .share-layout { grid-template-columns: minmax(0, 1fr); padding: 20px; gap: 18px; }
+    .share-qr { max-width: 210px; }
+    .share-link-panel textarea { min-height: 96px; }
+}

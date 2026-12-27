@@ -11,22 +11,30 @@
     <meta http-equiv="Expires" content="0">
     <meta name="viewport"
         content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=0,viewport-fit=cover">
-    <title>请假</title>
+    <title>分享请假信息</title>
     <meta property="og:type" content="website">
-    <meta property="og:site_name" content="请假">
-    <meta property="og:title" content="请假">
-    <meta property="og:description" content="请假">
+    <meta property="og:site_name" content="分享请假信息">
+    <meta property="og:title" content="分享请假信息">
+    <meta property="og:description" content="分享请假信&#8288;息">
     <meta property="og:url" content="__CARD_PAGE_URL__">
     <!-- 【临时缩略图占位】图片统一配置在 public/share-card/share.js 的 CARD_IMAGE_PATH。
          __CARD_IMAGE_URL__ 由服务器填成本站图片的完整地址；这里不使用过期签名链接。
          这些标签供平台抓取，实际聊天卡片由微信、QQ 决定，不影响下方正文样式。 -->
     <meta property="og:image" content="__CARD_IMAGE_URL__">
-    <meta property="og:image:width" content="200">
-    <meta property="og:image:height" content="200">
-    <meta property="og:image:type" content="image/png">
+    <meta property="og:image:width" content="512">
+    <meta property="og:image:height" content="512">
+    <meta property="og:image:type" content="image/jpeg">
     <meta property="og:image:alt" content="请假信息图标">
-    <meta name="description" content="请假">
+    <meta name="description" content="分享请假信&#8288;息">
+    <meta itemprop="name" content="分享请假信息">
+    <meta itemprop="description" content="分享请假信&#8288;息">
+    <meta itemprop="image" content="__CARD_IMAGE_URL__">
     <link rel="image_src" href="__CARD_IMAGE_URL__">
+    <link rel="apple-touch-icon" href="__CARD_IMAGE_URL__">
+    <meta name="twitter:card" content="summary">
+    <meta name="twitter:title" content="分享请假信息">
+    <meta name="twitter:description" content="分享请假信&#8288;息">
+    <meta name="twitter:image" content="__CARD_IMAGE_URL__">
     <link rel="icon" href="data:,">
     <link
         href="/theme-placeholder/common.css"
@@ -89,6 +97,34 @@
             display: none !important;
         }
 
+        .font-success, .cancel-status {
+            color: #22a36b;
+        }
+
+        .leave-rule-text {
+            line-height: 1.14;
+            overflow-wrap: anywhere;
+        }
+
+        .leave-notice-text {
+            line-height: 1.14;
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+        }
+
+        .leave-notice-text[hidden], .cat-cancellation[hidden], .flow-link[hidden] {
+            display: none !important;
+        }
+
+        .cat-cancellation {
+            position: relative;
+        }
+
+        .flow-link {
+            cursor: pointer;
+            white-space: nowrap;
+        }
+
         .leave-attachment-list {
             display: flex;
             flex-wrap: wrap;
@@ -122,10 +158,109 @@
             line-height: 1.3;
             text-align: center;
         }
+
+        .forward-btn {
+            position: fixed;
+            right: 16px;
+            bottom: 24px;
+            z-index: 900;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 11px 18px;
+            border: 0;
+            border-radius: 22px;
+            color: #fff;
+            background: linear-gradient(135deg, #2b8cf0, #1677d8);
+            box-shadow: 0 8px 22px rgba(26, 106, 184, .35);
+            font: inherit;
+            font-size: 14px;
+            font-weight: 600;
+            letter-spacing: .02em;
+            cursor: pointer;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .forward-btn:active { transform: translateY(1px); }
+        .forward-btn[hidden] { display: none !important; }
+
+        .forward-modal-content {
+            padding: 18px 18px 4px;
+            color: #657180;
+            font-size: 13px;
+            line-height: 1.7;
+        }
+
+        .forward-modal-content p { margin: 0 0 10px; }
+
+        .forward-link {
+            display: block;
+            width: 100%;
+            margin-bottom: 12px;
+            padding: 8px 10px;
+            border: 1px solid #d9e3ee;
+            border-radius: 6px;
+            color: #464c5b;
+            background: #f7f9fc;
+            font: inherit;
+            font-size: 11px;
+            line-height: 1.45;
+            word-break: break-all;
+        }
+
+        .forward-copy {
+            display: block;
+            width: 100%;
+            min-height: 40px;
+            margin-bottom: 8px;
+            border: 0;
+            border-radius: 6px;
+            color: #fff;
+            background: #3399ff;
+            font: inherit;
+            font-size: 14px;
+        }
+
+        .share-toast {
+            position: fixed;
+            left: 50%;
+            bottom: 84px;
+            z-index: 2050;
+            max-width: 86vw;
+            padding: 10px 16px;
+            border-radius: 8px;
+            color: #fff;
+            background: rgba(0, 0, 0, .72);
+            font-size: 13px;
+            line-height: 1.5;
+            text-align: center;
+            transform: translateX(-50%);
+        }
+
+        .share-toast[hidden] { display: none !important; }
+
+        .share-card-cover {
+            position: absolute;
+            left: 0;
+            top: 0;
+            width: 0;
+            height: 0;
+            padding: 0;
+            overflow: hidden;
+            pointer-events: none;
+        }
+
+        .share-card-cover img {
+            display: block;
+            width: 512px;
+            height: 512px;
+            max-width: none;
+        }
     </style>
 </head>
 
 <body>
+    <div class="share-card-cover" aria-hidden="true"><img src="__CARD_IMAGE_URL__" width="512" height="512" alt=""></div>
     <div class="van-toast van-toast--middle van-toast--loading" id="initialLoadingToast" style="z-index: 2001; display: flex;">
         <div class="van-loading van-loading--spinner van-toast__loading">
             <span class="van-loading__spinner van-loading__spinner--spinner">
@@ -179,7 +314,7 @@
                     <div class="flex mb-5">
                         <div class="font-light no-shrink row-label"> 销假规则： </div>
                         <div class="font-normal flex-1 mr-5">
-                            <span class="font-warning">规则由使用者自行配置，示例不代表实际规定</span>
+                            <span class="font-warning leave-rule-text" id="ruleText">离校请假需要销假，非离校请假无需销假</span>
                             <span class="font-primary ml-5" id="viewRuleBtn">查看 &gt;</span>
                         </div>
                     </div>
@@ -205,7 +340,11 @@
                     </div>
                     <div class="flex mb-5 font-12 items-center">
                         <div class="font-light no-shrink row-label"> 审批流程： </div>
-                        <div class="font-normal flex-1 ml-5"> 共1步 </div>
+                        <div class="font-normal flex-1 ml-5"> 共<span id="approvalSteps">1</span>步 </div>
+                    </div>
+                    <div class="flex mb-5 font-12 items-center">
+                        <div class="font-light no-shrink row-label"> 紧急联系人： </div>
+                        <div class="font-normal flex-1 ml-5 break-all" id="emergencyContact"> - </div>
                     </div>
                     <div class="flex mb-5 font-12 items-start">
                         <div class="font-light no-shrink row-label" style="width: 16vw;"> 审批人： </div>
@@ -224,15 +363,32 @@
                     </div>
                     <div class="flex mb-5 font-12 items-center">
                         <div class="font-light no-shrink row-label" style="width: 16vw;"> 抄送人： </div>
-                        <div class="font-normal flex-1 ml-5"><span class="location">无</span></div>
+                        <div class="font-normal flex-1 ml-5"><span id="ccRecipients">无</span></div>
+                    </div>
+                    <div class="flex mb-5 font-12 items-start">
+                        <div class="font-light no-shrink row-label"> 目的地： </div>
+                        <div class="font-normal flex-1 ml-5 break-all" id="destinationDetail"> - </div>
                     </div>
                     <div class="flex mb-5 font-12 items-start">
                         <div class="font-light no-shrink row-label"> 宿舍信息： </div>
-                        <div class="font-normal flex-1 ml-5 break-all"> - </div>
+                        <div class="font-normal flex-1 ml-5 break-all" id="dormInfo"> - </div>
                     </div>
                     <div id="leaveAttachments"></div>
-                    <div class="flex mb-5 font-12 items-center font-warning text-justify break-all">
-                        本页仅用于学习展示，不代表任何机构的审批结果，不可作为请假或通行凭证。 </div>
+                    <div id="noticeText" class="leave-notice-text font-warning text-justify break-all font-12">学校已充分强调各类安全注意事项，我保证严格遵守，确保自身安全，坚决不做违法违纪的事情。本次请假我已征得家长同意，并随时与家长保持联系报告去向与情况。我承诺请假期满按时返校，期间发生任何问题，责任自负。</div>
+                </div>
+                <div id="cancelInfo" class="cat-cancellation hairline-b hairline-t px-20 bg-white py-10 my-10" hidden>
+                    <div class="font-dark font-14 mb-10"> 销假信息 </div>
+                    <div class="flex mb-5 font-12 items-center">
+                        <div class="font-light no-shrink row-label"> 销假状态： </div>
+                        <div class="font-normal flex-1 ml-5">
+                            <span class="cancel-status" id="cancellationStatus">-</span>
+                            <span class="font-primary ml-5 flow-link" id="viewCancelFlowBtn">查看审批流程 &gt;</span>
+                        </div>
+                    </div>
+                    <div class="flex mb-5 font-12 items-start">
+                        <div class="font-light no-shrink row-label"> 所在位置： </div>
+                        <div class="font-normal flex-1 ml-5 break-all" id="cancellationLocation">-</div>
+                    </div>
                 </div>
             </div>
 
@@ -310,6 +466,58 @@
                     </div>
                 </div>
             </div>
+
+            <div id="flowModal" class="rule-modal-mask"
+                style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(0, 0, 0, 0.5); justify-content: center; align-items: center; z-index: 2010;">
+                <div role="dialog" class="bus-flow-chart-modal van-dialog" style="width: 85%; max-width: 320px;">
+                    <div class="van-dialog__header">
+                        <div><b>审批流程</b></div>
+                    </div>
+                    <div class="van-dialog__content">
+                        <div class="p-20 font-14 font-normal flex-col">
+                            <div class="mb-10"> • 审批流程：共<span id="flowSteps">-</span>步 </div>
+                            <div class="mb-10"> • 审批人：<span id="flowApprover">-</span> </div>
+                            <div> • 当前状态：<span id="flowStatus">-</span> </div>
+                        </div>
+                    </div>
+                    <div class="van-hairline--top van-dialog__footer">
+                        <button class="van-button van-button--default van-button--large van-dialog__confirm"
+                            id="closeFlowBtn" type="button">
+                            <div class="van-button__content">
+                                <span class="van-button__text">知道了</span>
+                            </div>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <button type="button" class="forward-btn" id="forwardBtn" aria-label="转发此请假信息" hidden>
+                <span aria-hidden="true">↗</span>转发给好友
+            </button>
+
+            <div id="forwardModal" class="rule-modal-mask"
+                style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(0, 0, 0, 0.5); justify-content: center; align-items: center; z-index: 2020;">
+                <div role="dialog" class="bus-flow-chart-modal van-dialog" style="width: 87%; max-width: 330px;">
+                    <div class="van-dialog__header">
+                        <div><b>转发给好友</b></div>
+                    </div>
+                    <div class="van-dialog__content">
+                        <div class="forward-modal-content">
+                            <p>复制下面的链接发给好友，或点击右上角 ··· 发送给朋友。</p>
+                            <input class="forward-link" id="forwardLink" type="text" readonly aria-label="可转发的假条链接">
+                            <button class="forward-copy" id="copyForwardLinkBtn" type="button">复制链接</button>
+                        </div>
+                    </div>
+                    <div class="van-hairline--top van-dialog__footer">
+                        <button class="van-button van-button--default van-button--large van-dialog__confirm"
+                            id="closeForwardBtn" type="button">
+                            <div class="van-button__content">
+                                <span class="van-button__text">关闭</span>
+                            </div>
+                        </button>
+                    </div>
+                </div>
+            </div>
         </div>
     </div>
 
@@ -321,9 +529,10 @@
         </div>
         <div class="van-toast__text">加载中...</div>
     </div>
+    <div class="share-toast" id="shareToast" role="status" aria-live="polite" hidden></div>
 
     <!--__LEAVE_BOOTSTRAP__-->
-    <script src="./app.js?v=6360aaf16aa4" async fetchpriority="high"></script>
+    <script src="./app.js?v=ff976c612315" async fetchpriority="high"></script>
 </body>
 
 </html>

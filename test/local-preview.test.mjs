@@ -38,7 +38,7 @@ test('a fresh preview links to a synthetic record and restricts local administra
         const document = await fetch(variant);
         assert.equal(document.status, 200, variant.pathname);
         const html = await document.text();
-        assert.match(html, /<title>请假<\/title>/);
+        assert.match(html, /<title>分享请假信息<\/title>/);
         assert.ok(html.includes('<meta property="og:url" content="' + pageUrl.href + '">'));
         const headersOnly = await fetch(variant, { method: 'HEAD' });
         assert.equal(headersOnly.status, 200, variant.pathname);

@@ -6,6 +6,10 @@ import { onRequestGet as share } from '../functions/api/leave/[id].js';
 import { onRequestGet as members, onRequestPost as bindMember, onRequestPatch as setMemberState } from '../functions/admin/api/members.js';
 import { onRequestGet as audit } from '../functions/admin/api/audit.js';
 import { fixture, owner, member, recordInput } from './helpers/database.mjs';
+import {
+    DEFAULT_APPROVAL_STEPS, DEFAULT_CC_RECIPIENTS, DEFAULT_DESTINATION_DETAIL,
+    DEFAULT_EMERGENCY_CONTACT, DEFAULT_NOTICE_TEXT, DEFAULT_RULE_TEXT
+} from '../functions/_shared/leave-presentation.js';
 
 test('owner records keep the existing DTO, independent snapshots and live share state', async t => {
     const { db, DB, trace, context, add } = await fixture(t);
@@ -23,7 +27,9 @@ test('owner records keep the existing DTO, independent snapshots and live share 
     assert.equal(body.students[0].recordCount, 2);
     assert.deepEqual(Object.keys(body.records[0]).sort(), ['shareId','name','shortName','studentId','gender','grade',
         'college','major','className','dorm','leaveType','needLeaveSchool','approver','reason','destination','status',
-        'startAt','endAt','attachments','disabled','createdAt','updatedAt'].sort());
+        'startAt','endAt','attachments','disabled','createdAt','updatedAt','destinationDetail','emergencyContact',
+        'approvalSteps','ccRecipients','ruleText','ruleEnabledAt','ruleOperator','noticeText','cancellationStatus',
+        'cancellationLocation'].sort());
     assert.match(listing.headers.get('Cache-Control'), /private, no-store/);
     assert.equal((await update(context({ reason: '已更新示例' }, first.shareId, owner, 'PUT'))).status, 200);
     assert.equal((await (await detail(context(null, latest.shareId))).json()).record.reason, '第二次示例');
@@ -151,4 +157,74 @@ test('create and update retain 400 input errors, including invalid dates, withou
     for (const table of ['students', 'leave_share_records', 'admin_audit_log']) {
         assert.equal(db.prepare('SELECT COUNT(*) AS n FROM ' + table).get().n, 1);
     }
+});
+
+test('editable wording and detail fields round-trip to the public share record', async t => {
+    const { DB, context, add } = await fixture(t);
+    const defaults = await add();
+    assert.equal(defaults.ruleText, DEFAULT_RULE_TEXT);
+    assert.equal(defaults.noticeText, DEFAULT_NOTICE_TEXT);
+    assert.equal(defaults.approvalSteps, DEFAULT_APPROVAL_STEPS);
+    assert.equal(defaults.emergencyContact, DEFAULT_EMERGENCY_CONTACT);
+    assert.equal(defaults.ccRecipients, DEFAULT_CC_RECIPIENTS);
+    assert.equal(defaults.destinationDetail, DEFAULT_DESTINATION_DETAIL);
+    assert.equal(defaults.cancellationStatus, '');
+    assert.equal(defaults.cancellationLocation, '');
+
+    const created = await add({ ...recordInput, studentId: 'EXAMPLE-002', createStudent: true,
+        ruleText: '离校请假需要销假，非离校请假无需销假', ruleEnabledAt: '2026-02-03T04:05:06.000Z',
+        ruleOperator: '示例老师', noticeText: '第一行说明\n第二行说明', approvalSteps: 2,
+        emergencyContact: '13800000000', ccRecipients: '示例老师',
+        destinationDetail: '示例目的地', cancellationStatus: '已完成', cancellationLocation: '示例销假位置' });
+    for (const key of ['ruleText', 'ruleEnabledAt', 'ruleOperator', 'noticeText', 'approvalSteps',
+        'emergencyContact', 'ccRecipients', 'destinationDetail', 'cancellationStatus', 'cancellationLocation']) {
+        assert.equal(created[key], key === 'approvalSteps' ? 2 : key === 'ruleEnabledAt'
+            ? '2026-02-03T04:05:06.000Z' : ({
+                ruleText: '离校请假需要销假，非离校请假无需销假', ruleOperator: '示例老师',
+                noticeText: '第一行说明\n第二行说明', emergencyContact: '13800000000', ccRecipients: '示例老师',
+                destinationDetail: '示例目的地', cancellationStatus: '已完成', cancellationLocation: '示例销假位置'
+            })[key]);
+    }
+    const shared = await (await share({ env: { DB }, params: { id: created.shareId } })).json();
+    assert.equal(shared.record.ruleText, '离校请假需要销假，非离校请假无需销假');
+    assert.equal(shared.record.ruleOperator, '示例老师');
+    assert.equal(shared.record.noticeText, '第一行说明\n第二行说明');
+    assert.equal(shared.record.approvalSteps, 2);
+    assert.equal(shared.record.emergencyContact, '13800000000');
+    assert.equal(shared.record.ccRecipients, '示例老师');
+    assert.equal(shared.record.destinationDetail, '示例目的地');
+    assert.equal(shared.record.cancellationStatus, '已完成');
+    assert.equal(shared.record.cancellationLocation, '示例销假位置');
+
+    const updatedResponse = await update(context({ ruleText: '更新后的规则', noticeText: '',
+        approvalSteps: 3, emergencyContact: '', cancellationStatus: '待销假' }, created.shareId, owner, 'PUT'));
+    assert.equal(updatedResponse.status, 200);
+    const updated = (await updatedResponse.json()).record;
+    assert.equal(updated.ruleText, '更新后的规则');
+    assert.equal(updated.noticeText, '');
+    assert.equal(updated.approvalSteps, 3);
+    assert.equal(updated.emergencyContact, '-');
+    assert.equal(updated.cancellationStatus, '待销假');
+    assert.equal(updated.cancellationLocation, '示例销假位置');
+});
+
+test('invalid editable wording and detail fields are rejected without changing the record', async t => {
+    const { DB, context, add } = await fixture(t);
+    const record = await add();
+    for (const [input, code] of [
+        [{ approvalSteps: 0 }, 'INVALID_APPROVALSTEPS'],
+        [{ approvalSteps: 100 }, 'INVALID_APPROVALSTEPS'],
+        [{ approvalSteps: '2.5' }, 'INVALID_APPROVALSTEPS'],
+        [{ ruleEnabledAt: 'not a date' }, 'INVALID_RULEENABLEDAT'],
+        [{ ruleText: 'x'.repeat(301) }, 'INVALID_RULETEXT'],
+        [{ noticeText: 'x'.repeat(2001) }, 'INVALID_NOTICETEXT']
+    ]) {
+        const response = await update(context(input, record.shareId, owner, 'PUT'));
+        assert.equal(response.status, 400);
+        assert.deepEqual(await response.json(), { error: code });
+    }
+    const shared = await (await share({ env: { DB }, params: { id: record.shareId } })).json();
+    assert.equal(shared.record.ruleText, DEFAULT_RULE_TEXT);
+    assert.equal(shared.record.noticeText, DEFAULT_NOTICE_TEXT);
+    assert.equal(shared.record.approvalSteps, 1);
 });

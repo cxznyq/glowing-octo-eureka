@@ -3,7 +3,7 @@ import test from 'node:test';
 import { readFile, mkdir, writeFile, mkdtemp, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { CARD_IMAGE_PATH, SHARE_PAGE_PATH, recordShareUrl, cardDetails } from '../public/share-card/share.js';
+import { CARD_IMAGE_PATH, CARD_TITLE, CARD_DESCRIPTION, SHARE_PAGE_PATH, recordShareUrl, cardDetails } from '../public/share-card/share.js';
 import { isSharePage, renderShareHead, renderShareHeadStream } from '../functions/_shared/share-card.js';
 import { verifyThemeActivation, verifyLocalTheme, restoreLocalTheme } from '../tools/local-theme.mjs';
 import { fingerprint, validateSources, writeKnownFiles, checkedBytes, listPlainFiles } from '../tools/theme-files.mjs';
@@ -22,6 +22,36 @@ test('share addresses default to the current origin and retain the supported pat
     assert.equal(card.imageUrl, 'https://example.test' + CARD_IMAGE_PATH);
     assert.equal(isSharePage(SHARE_PAGE_PATH), true);
     assert.equal(isSharePage('/admin/'), false);
+});
+
+test('forwarded share links use the richer chat-card wording, icon and cache-busting version', async () => {
+    assert.equal(CARD_TITLE, '分享请假信息');
+    assert.equal(CARD_DESCRIPTION, '分享请假信息');
+    const html = await readFile(path.join(root, pageFile), 'utf8');
+    assert.match(html, /<title>分享请假信息<\/title>/);
+    assert.match(html, /<meta property="og:image:width" content="512">/);
+    assert.match(html, /<meta property="og:image:type" content="image\/jpeg">/);
+    assert.match(html, /<meta property="og:title" content="分享请假信息">/);
+    assert.match(html, /<meta property="og:description" content="分享请假信&#8288;息">/);
+    assert.match(html, /<meta name="description" content="分享请假信&#8288;息">/);
+    assert.match(html, /<meta itemprop="image" content="__CARD_IMAGE_URL__">/);
+    const url = recordShareUrl('0123456789abcdef0123456789abcdef');
+    assert.match(url, /[?&]v=7(?:&|$)/);
+    const icon = await readFile(path.join(root, 'public', CARD_IMAGE_PATH)).catch(() => null);
+    assert.ok(icon !== null, 'card icon should exist under public');
+    assert.ok(CARD_IMAGE_PATH.endsWith('.jpg'));
+    assert.match(html, /<div class="share-card-cover"[^>]*><img src="__CARD_IMAGE_URL__" width="512" height="512" alt=""><\/div>/);
+    assert.match(html, /\.share-card-cover img\s*\{[^}]*width:\s*512px/);
+});
+
+test('bottom notice uses the same font size as the detail rows above it', async () => {
+    const html = await readFile(path.join(root, pageFile), 'utf8');
+    const match = html.match(/<div[^>]*id="noticeText"[^>]*>/);
+    assert.ok(match);
+    assert.match(match[0], /class="[^"]*\bfont-12\b[^"]*"/);
+    assert.match(html, /\.leave-notice-text\s*\{[^}]*overflow-wrap:\s*anywhere/);
+    assert.match(html, /\.leave-notice-text\s*\{[^}]*line-height:\s*1\.14;/);
+    assert.match(html, /\.leave-rule-text\s*\{[^}]*line-height:\s*1\.14;/);
 });
 
 test('public HTML retains the shell and renders safe initial metadata identically as a stream', async () => {

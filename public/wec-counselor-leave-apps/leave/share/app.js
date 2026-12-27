@@ -26,6 +26,14 @@
         if (element) element.textContent = value == null ? '' : String(value);
     }
 
+    function setOptionalText(id, value) {
+        var element = byId(id);
+        if (!element) return;
+        var text = value == null ? '' : String(value);
+        if (element.textContent !== text) element.textContent = text;
+        element.hidden = !text;
+    }
+
     function setLoading(loading) {
         var app = byId('app');
         var loadingToast = byId('initialLoadingToast');
@@ -199,18 +207,41 @@
         setText('modalClassName', record.className);
         setText('modalDorm', record.dorm || '-');
         setText('leaveType', record.leaveType);
-        setText('needLeaveSchool', record.needLeaveSchool ? '是' : '否');
+        var schoolElement = byId('needLeaveSchool');
+        if (schoolElement) schoolElement.classList.toggle('font-warning', Boolean(record.needLeaveSchool));
+        setText('needLeaveSchool', record.needLeaveSchool ? '离校' : '不离校');
+        setText('emergencyContact', record.emergencyContact || '-');
         setText('approver', record.approver);
         setText('reason', record.reason);
         setText('location', record.destination);
+        setText('destinationDetail', record.destinationDetail || '-');
+        setText('ccRecipients', record.ccRecipients || '无');
+        setText('dormInfo', record.dorm || '-');
         setText('startTime', formatShortDate(startDate));
         setText('endTime', formatShortDate(endDate));
         setText('totalDays', formatDuration(startDate, endDate));
+        var steps = Number(record.approvalSteps) || 1;
+        setText('approvalSteps', steps);
+        setText('flowSteps', steps);
+        setText('flowApprover', record.approver || '-');
+        setText('flowStatus', record.approvalLabel || '-');
+        setOptionalText('ruleText', record.ruleText || '离校请假需要销假，非离校请假无需销假');
+        setOptionalText('noticeText', record.noticeText == null ? '' : record.noticeText);
+        var cancellationStatus = record.cancellationStatus || '';
+        var cancellationLocation = record.cancellationLocation || '';
+        var cancelInfo = byId('cancelInfo');
+        if (cancelInfo) cancelInfo.hidden = !(cancellationStatus || cancellationLocation);
+        var cancelFlowLink = byId('viewCancelFlowBtn');
+        if (cancelFlowLink) cancelFlowLink.hidden = !cancellationStatus;
+        setText('cancellationStatus', cancellationStatus || '-');
+        setText('cancellationLocation', cancellationLocation || '-');
         var ruleDate = new Date(record.ruleEnabledAt);
         setText('ruleEnabledAt', record.ruleEnabledAt && Number.isFinite(ruleDate.getTime())
             ? formatFullDate(ruleDate, false) : '-');
         setText('ruleOperator', record.ruleOperator || '-');
         renderAttachments(record.attachments);
+        var forwardButton = byId('forwardBtn');
+        if (forwardButton) forwardButton.hidden = false;
         updateClock();
     }
 
@@ -220,10 +251,19 @@
             'userShortName', 'userName', 'userInfo', 'modalUserName', 'modalUserId',
             'modalGender', 'modalGrade', 'modalCollege', 'modalMajor', 'modalClassName',
             'modalDorm', 'leaveType', 'needLeaveSchool', 'approver', 'reason', 'location',
-            'startTime', 'endTime', 'totalDays', 'actualLeaveTime', 'ruleEnabledAt', 'ruleOperator'
+            'emergencyContact', 'destinationDetail', 'ccRecipients', 'dormInfo', 'approvalSteps',
+            'startTime', 'endTime', 'totalDays', 'actualLeaveTime', 'ruleEnabledAt', 'ruleOperator',
+            'ruleText', 'noticeText', 'cancellationStatus', 'cancellationLocation',
+            'flowSteps', 'flowApprover', 'flowStatus'
         ].forEach(function (id) {
             setRawText(id, value);
         });
+        var noticeElement = byId('noticeText');
+        if (noticeElement) noticeElement.hidden = value !== '';
+        var cancelElement = byId('cancelInfo');
+        if (cancelElement) cancelElement.hidden = true;
+        var forwardButton = byId('forwardBtn');
+        if (forwardButton) forwardButton.hidden = true;
     }
 
     function renderError(message) {
@@ -353,9 +393,82 @@
         }, 800);
     }
 
+    var shareToastTimer = null;
+    function showShareToast(message) {
+        var toast = byId('shareToast');
+        if (!toast) return;
+        toast.textContent = message;
+        toast.hidden = false;
+        window.clearTimeout(shareToastTimer);
+        shareToastTimer = window.setTimeout(function () {
+            toast.hidden = true;
+        }, 2400);
+    }
+
+    function openForwardModal() {
+        var modal = byId('forwardModal');
+        var input = byId('forwardLink');
+        if (input) input.value = window.location.href;
+        showModal(modal);
+        if (input) {
+            input.focus();
+            input.select();
+        }
+    }
+
+    async function forwardLeave() {
+        var url = window.location.href;
+        if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+            try {
+                await navigator.share({ title: '分享请假信息', text: '分享请假信息', url: url });
+                return;
+            } catch (error) {
+                if (error && error.name === 'AbortError') return;
+            }
+        }
+        openForwardModal();
+    }
+
+    async function copyForwardLink() {
+        var input = byId('forwardLink');
+        var url = input && input.value ? input.value : window.location.href;
+        var copied = false;
+        try {
+            if (typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+                await navigator.clipboard.writeText(url);
+                copied = true;
+            }
+        } catch (error) { copied = false; }
+        if (!copied) {
+            try {
+                if (input) {
+                    input.focus();
+                    input.select();
+                }
+                if (document.execCommand) copied = document.execCommand('copy');
+            } catch (error) { copied = false; }
+        }
+        showShareToast(copied ? '链接已复制，可粘贴到微信转发' : '请长按选中链接后复制');
+    }
+
     function bindStaticInteractions() {
         bindModal('personalInfoBtn', 'personalModal', 'closeModalBtn');
         bindModal('viewRuleBtn', 'ruleModal', 'closeRuleBtn');
+        bindModal('viewCancelFlowBtn', 'flowModal', 'closeFlowBtn');
+        var forwardButton = byId('forwardBtn');
+        if (forwardButton) forwardButton.addEventListener('click', function () { forwardLeave(); });
+        var closeForwardButton = byId('closeForwardBtn');
+        if (closeForwardButton) closeForwardButton.addEventListener('click', function () { hideModal(byId('forwardModal')); });
+        var copyForwardButton = byId('copyForwardLinkBtn');
+        if (copyForwardButton) copyForwardButton.addEventListener('click', function () { copyForwardLink(); });
+        var forwardModal = byId('forwardModal');
+        if (forwardModal) {
+            forwardModal.style.transition = 'opacity 0.3s ease';
+            forwardModal.style.opacity = '0';
+            forwardModal.addEventListener('click', function (event) {
+                if (event.target === forwardModal) hideModal(forwardModal);
+            });
+        }
         document.querySelectorAll('.location').forEach(function (element) {
             element.addEventListener('click', function (event) {
                 event.preventDefault();

@@ -96,7 +96,7 @@ function fixture({ id = ID, readyState = 'loading', fetchImpl = async () => Resp
         fetch(url, options) { requests.push({ url, options }); return fetchImpl(); }
     });
     vm.runInContext(source, context, { filename: 'share-app.js' });
-    return { element, intervals, requests, errors, listeners, bootstrap, clock, work, resetWork,
+    return { element, document, intervals, requests, errors, listeners, bootstrap, clock, work, resetWork,
         advance(ms) { elapsed += ms; },
         ready(state = 'interactive') {
             document.readyState = state;
@@ -346,4 +346,51 @@ test('missing or invalid HTML data or clock anchor falls back to the current API
         assert.equal(page.element('userName').textContent, 'Demo');
         assert.equal(page.element('initialLoadingToast').style.display, 'none');
     }
+});
+
+test('editable wording and extra details render, with cancellation info shown only when provided', async () => {
+    const record = { ...payload.record, dorm: 'D-101', emergencyContact: '13800000000',
+        approvalSteps: 2, ccRecipients: '示例老师', destinationDetail: '示例目的地',
+        ruleText: '自定义销假规则', noticeText: '第一行自定义说明\n第二行自定义说明',
+        cancellationStatus: '已完成', cancellationLocation: '示例销假位置' };
+    const page = fixture({ readyState: 'interactive',
+        fetchImpl: async () => Response.json({ ...payload, record }) });
+    await settle();
+    assert.equal(page.element('dormInfo').textContent, 'D-101');
+    assert.equal(page.element('approvalSteps').textContent, '2');
+    assert.equal(page.element('flowSteps').textContent, '2');
+    assert.equal(page.element('emergencyContact').textContent, '13800000000');
+    assert.equal(page.element('ccRecipients').textContent, '示例老师');
+    assert.equal(page.element('destinationDetail').textContent, '示例目的地');
+    assert.equal(page.element('ruleText').textContent, '自定义销假规则');
+    assert.equal(page.element('noticeText').textContent, '第一行自定义说明\n第二行自定义说明');
+    assert.equal(page.element('noticeText').hidden, false);
+    assert.equal(page.element('cancelInfo').hidden, false);
+    assert.equal(page.element('cancellationStatus').textContent, '已完成');
+    assert.equal(page.element('cancellationLocation').textContent, '示例销假位置');
+    assert.equal(page.element('viewCancelFlowBtn').hidden, false);
+
+    const empty = fixture({ readyState: 'interactive', fetchImpl: async () => Response.json({ ...payload,
+        record: { ...record, noticeText: '', cancellationStatus: '', cancellationLocation: '' } }) });
+    await settle();
+    assert.equal(empty.element('noticeText').hidden, true);
+    assert.equal(empty.element('cancelInfo').hidden, true);
+});
+
+test('forward button appears only after a valid record loads', async () => {
+    const page = fixture({ readyState: 'interactive' });
+    await settle();
+    assert.equal(page.element('forwardBtn').hidden, false);
+    const invalid = fixture({ id: 'invalid' });
+    await settle();
+    invalid.ready();
+    await settle();
+    assert.equal(invalid.element('forwardBtn').hidden, true);
+});
+
+test('raw HTML and app.js keep the forwarded card title as 分享请假信息', async () => {
+    const html = await readFile('public/wec-counselor-leave-apps/leave/share/index.html', 'utf8');
+    assert.match(html, /<title>分享请假信息<\/title>/);
+    const source = await readFile('public/wec-counselor-leave-apps/leave/share/app.js', 'utf8');
+    assert.doesNotMatch(source, /document\.title\s*=/);
 });

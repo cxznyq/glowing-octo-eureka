@@ -11,7 +11,8 @@
     <link rel="preload" as="image" data-local-theme-href="/local-theme/admin/assets/waterside-mobile-9e2614bf0831.webp" media="(max-width: 720px)" fetchpriority="low">
     <link rel="modulepreload" href="./admin-model.js?v=polish-1">
     <link rel="modulepreload" href="./attachment-thumbnails.js?v=attachments-1">
-    <link rel="modulepreload" href="/share-card/share.js?v=3">
+    <link rel="modulepreload" href="./vendor/qrcode-generator.js">
+    <link rel="modulepreload" href="/share-card/share.js?v=7">
 </head>
 <body data-loading>
     <svg class="icon-definitions" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -146,14 +147,22 @@
 
     <dialog id="shareDialog" aria-labelledby="shareTitle">
         <form method="dialog">
-            <header><div><h2 id="shareTitle">分享链接</h2></div><button class="icon" type="button" data-close aria-label="关闭分享链接"><svg class="ui-icon" aria-hidden="true"><use href="#i-close"/></svg></button></header>
-            <div class="form-grid one">
-                <label>完整链接<textarea id="shareLink" readonly rows="4"></textarea></label>
+            <header><div><h2 id="shareTitle">分享假条</h2><p>手机扫码打开假条，或复制链接转发给好友。</p></div><button class="icon" type="button" data-close aria-label="关闭分享链接"><svg class="ui-icon" aria-hidden="true"><use href="#i-close"/></svg></button></header>
+            <div class="share-layout">
+                <div class="share-qr-panel">
+                    <div id="shareQr" class="share-qr" role="img" aria-label="假条分享二维码"></div>
+                    <p class="share-qr-caption" id="shareQrCaption">用手机扫码打开假条，在微信内可转发给好友。</p>
+                    <button class="ghost share-qr-download" id="downloadQrButton" type="button">保存二维码图片</button>
+                </div>
+                <div class="share-link-panel">
+                    <label for="shareLink">转发链接<textarea id="shareLink" readonly rows="5"></textarea></label>
+                    <p class="share-link-hint">把链接发给好友，点开即可查看最新假条。卡片显示效果由微信决定。</p>
+                </div>
             </div>
             <footer><button class="ghost" id="selectLinkButton" type="button">选中链接</button><button class="secondary" id="copyShareButton" type="button">复制链接</button><a class="primary" id="openShareLink" target="_blank" rel="noopener noreferrer">打开页面</a></footer>
         </form>
     </dialog>
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
-    <script type="module" src="./admin.js?v=attachments-1"></script>
+    <script type="module" src="./admin.js?v=share-qr-5"></script>
 </body>
 </html>

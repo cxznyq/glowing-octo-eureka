@@ -1,6 +1,7 @@
 import { buildIndex, filterStudents, paginate, mergeRecordData } from './admin-model.js?v=polish-1';
-import { recordShareUrl } from '/share-card/share.js?v=3';
+import { recordShareUrl } from '/share-card/share.js?v=7';
 import { MAX_ATTACHMENTS, createAttachmentThumbnail, validateSourceFile } from './attachment-thumbnails.js?v=attachments-1';
+import qrcode from './vendor/qrcode-generator.js';
 const state = {
     session: null, students: [], records: [], members: [], logs: [], editing: null,
     creatingFor: null, historyStudentId: null, studentPage: 1, historyPage: 1, selfPage: 1,
@@ -137,6 +138,16 @@ function errorText(error) {
         INVALID_ATTACHMENT_REFERENCE: '附件已发生变化，请刷新记录后重试；当前输入已保留。',
         ATTACHMENT_CONFLICT: '附件已被其他操作更新，请刷新记录后重试；当前输入已保留。',
         ATTACHMENT_QUOTA_EXCEEDED: '附件存储空间不足，请删除不需要的附件后重试。',
+        INVALID_APPROVALSTEPS: '审批流程步数请填写 1 到 99 的整数。',
+        INVALID_RULEENABLEDAT: '规则开启时间格式无效，请重新选择。',
+        INVALID_RULETEXT: '销假规则文案过长，请精简。',
+        INVALID_RULEOPERATOR: '规则说明操作人过长，请精简。',
+        INVALID_NOTICETEXT: '底部黄色说明文案过长，请精简到 2000 字以内。',
+        INVALID_EMERGENCYCONTACT: '紧急联系人内容过长，请精简。',
+        INVALID_CCRECIPIENTS: '抄送人内容过长，请精简。',
+        INVALID_DESTINATIONDETAIL: '目的地内容过长，请精简。',
+        INVALID_CANCELLATIONSTATUS: '销假状态内容过长，请精简。',
+        INVALID_CANCELLATIONLOCATION: '销假所在位置内容过长，请精简。',
         BODY_TOO_LARGE: '提交内容过大，请减少附件后重试。' })[error.message]
         || (error instanceof TypeError ? '网络连接失败，请先刷新确认结果。' : error.message);
 }
@@ -219,16 +230,32 @@ function synced(message = '已同步') {
     $('#syncStatus').textContent = `${message} · ${new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false })}`;
 }
 
-const fields = [
+const identityFields = [
     ['name', '姓名', 'text', true, false], ['shortName', '简称', 'text', false, false],
     ['studentId', '学号', 'text', true, false], ['gender', '性别', 'text', true, false],
     ['grade', '年级', 'text', true, false], ['college', '学院', 'text', true, false],
     ['major', '专业', 'text', true, false], ['className', '班级', 'text', true, false],
-    ['dorm', '宿舍', 'text', false, false], ['leaveType', '请假类型', 'text', true, true],
-    ['approver', '审批人', 'text', true, false], ['status', '状态', 'select', true, false],
+    ['dorm', '宿舍', 'text', false, false]
+];
+const leaveFields = [
+    ['leaveType', '请假类型', 'text', true, true],
+    ['needLeaveSchool', '需要离校', 'checkbox', false, true],
+    ['status', '状态', 'select', true, false],
     ['startAt', '开始时间', 'datetime-local', true, true], ['endAt', '结束时间', 'datetime-local', true, true],
-    ['destination', '外出地点', 'textarea', true, true], ['reason', '请假原因', 'textarea', true, true],
-    ['needLeaveSchool', '需要离校', 'checkbox', false, true]
+    ['approver', '审批人', 'text', true, false], ['approvalSteps', '审批流程步数（1–99）', 'number', false, false],
+    ['reason', '请假原因', 'textarea', true, true],
+    ['destination', '发起位置', 'textarea', true, true], ['destinationDetail', '目的地（选填）', 'textarea', false, true],
+    ['emergencyContact', '紧急联系人（选填）', 'text', false, true], ['ccRecipients', '抄送人（选填）', 'text', false, true]
+];
+const wordingFields = [
+    ['ruleText', '销假规则文案（黄色提示）', 'textarea', false, false],
+    ['ruleOperator', '规则说明操作人', 'text', false, false],
+    ['ruleEnabledAt', '规则开启时间', 'datetime-local', false, false],
+    ['noticeText', '底部黄色说明文案', 'textarea', false, false]
+];
+const cancellationFields = [
+    ['cancellationStatus', '销假状态（留空时隐藏销假信息）', 'text', false, true],
+    ['cancellationLocation', '销假所在位置', 'textarea', false, true]
 ];
 
 function escapeHtml(value) {
@@ -271,10 +298,77 @@ function shareUrl(record) {
     return recordShareUrl(record.shareId);
 }
 
+let shareQrModel = null;
+let lastShareRecord = null;
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+function renderShareQr(url, record) {
+    const host = $('#shareQr');
+    if (!host) return;
+    const qr = qrcode(0, 'M');
+    qr.addData(url);
+    qr.make();
+    const count = qr.getModuleCount();
+    const quiet = 4;
+    const dimension = count + quiet * 2;
+    const svg = document.createElementNS(SVG_NS, 'svg');
+    svg.setAttribute('viewBox', `0 0 ${dimension} ${dimension}`);
+    svg.setAttribute('role', 'img');
+    svg.setAttribute('aria-label', `${record?.name || '请假记录'}的分享二维码`);
+    const background = document.createElementNS(SVG_NS, 'rect');
+    background.setAttribute('width', String(dimension));
+    background.setAttribute('height', String(dimension));
+    background.setAttribute('fill', '#ffffff');
+    let pathData = '';
+    for (let row = 0; row < count; row++) {
+        for (let col = 0; col < count; col++) {
+            if (qr.isDark(row, col)) pathData += `M${col + quiet} ${row + quiet}h1v1h-1z`;
+        }
+    }
+    const modules = document.createElementNS(SVG_NS, 'path');
+    modules.setAttribute('d', pathData);
+    modules.setAttribute('fill', '#102a2c');
+    svg.append(background, modules);
+    host.replaceChildren(svg);
+    shareQrModel = { qr, count };
+    lastShareRecord = record || null;
+    const caption = $('#shareQrCaption');
+    if (caption) caption.textContent = record?.name
+        ? `用手机扫码打开「${record.name}」的假条，在微信内可转发给好友。`
+        : '用手机扫码打开假条，在微信内可转发给好友。';
+}
+
+function downloadShareQr() {
+    if (!shareQrModel) return;
+    const { qr, count } = shareQrModel;
+    const quiet = 4, cell = 10;
+    const size = (count + quiet * 2) * cell;
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const context = canvas.getContext('2d');
+    context.fillStyle = '#ffffff';
+    context.fillRect(0, 0, size, size);
+    context.fillStyle = '#102a2c';
+    for (let row = 0; row < count; row++) {
+        for (let col = 0; col < count; col++) {
+            if (qr.isDark(row, col)) context.fillRect((col + quiet) * cell, (row + quiet) * cell, cell, cell);
+        }
+    }
+    const link = document.createElement('a');
+    link.href = canvas.toDataURL('image/png');
+    link.download = `请假分享二维码-${lastShareRecord?.name || '记录'}.png`;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    showToast('二维码已保存');
+}
+
 function openLinkDialog(record) {
     const url = shareUrl(record);
     $('#shareLink').value = url;
     $('#openShareLink').href = url;
+    renderShareQr(url, record);
     if (!$('#shareDialog').open) $('#shareDialog').showModal();
 }
 
@@ -339,7 +433,7 @@ function renderStudents() {
             <td>${shortTime(record.updatedAt)}</td>
             <td><div class="actions">
                 <button class="row-action action-primary" type="button" data-new-leave="${escapeHtml(record.studentId)}"><svg class="ui-icon" aria-hidden="true"><use href="#i-plus"/></svg>新增请假</button>
-                ${record.shareId ? `<button class="row-action" type="button" data-copy="${record.shareId}" title="复制${escapeHtml(record.name)}的最新请假链接">复制链接</button>
+                ${record.shareId ? `<button class="row-action" type="button" data-copy="${record.shareId}" title="生成${escapeHtml(record.name)}最新请假记录的二维码与分享链接">分享 / 二维码</button>
                 <button class="row-action" type="button" data-edit="${record.shareId}" ${state.pending.has(record.shareId) ? 'disabled' : ''}>编辑最新记录</button>
                 <button class="row-action danger" type="button" data-state="${record.shareId}" data-action="${record.disabled ? 'restore' : 'disable'}" ${state.pending.has(record.shareId) ? 'disabled' : ''}>${record.disabled ? '恢复最新记录' : '停用最新记录'}</button>` : ''}
             </div></td>
@@ -406,7 +500,7 @@ function recordCard(record, owner = false) {
         <p class="record-range">${shortTime(record.startAt)} → ${shortTime(record.endAt)}</p>
         <p class="record-reason">${escapeHtml(record.reason)}</p>
         <p class="record-meta">创建 ${fullTime(record.createdAt)} · ${record.needLeaveSchool ? '需要离校' : '无需离校'}</p>
-        <footer><div class="actions"><button class="row-action${newlyCreated ? ' action-primary' : ''}" type="button" data-copy="${record.shareId}">${newlyCreated ? '复制新链接' : '复制链接'}</button>
+        <footer><div class="actions"><button class="row-action${newlyCreated ? ' action-primary' : ''}" type="button" data-copy="${record.shareId}">${newlyCreated ? '分享新假条' : '分享 / 二维码'}</button>
         <button class="row-action" type="button" data-edit="${record.shareId}" ${pending}>${owner ? '编辑记录' : '修改本人内容'}</button>
         ${owner ? `<button class="row-action danger" type="button" data-state="${record.shareId}" data-action="${record.disabled ? 'restore' : 'disable'}" ${pending}>${record.disabled ? '恢复此条链接' : '停用此条链接'}</button>` : ''}</div></footer></article>`;
 }
@@ -452,7 +546,8 @@ function inputMarkup(field, record, memberMode, lockProfile = false) {
     if (type === 'textarea') return `<label class="wide">${label}${required ? ' *' : ''}<textarea name="${name}" ${required ? 'required' : ''} ${readonly ? 'readonly' : ''}>${escapeHtml(value)}</textarea></label>`;
     if (type === 'checkbox') return `<label>${label}<select name="${name}" ${readonly ? 'disabled' : ''}>
         <option value="false" ${!value ? 'selected' : ''}>否</option><option value="true" ${value ? 'selected' : ''}>是</option></select></label>`;
-    return `<label>${label}${required ? ' *' : ''}<input name="${name}" type="${type}" value="${escapeHtml(value)}" ${required ? 'required' : ''} ${readonly ? 'readonly' : ''}></label>`;
+    const constraints = type === 'number' ? 'min="1" max="99" step="1" inputmode="numeric"' : '';
+    return `<label>${label}${required ? ' *' : ''}<input name="${name}" type="${type}" value="${escapeHtml(value)}" ${constraints} ${required ? 'required' : ''} ${readonly ? 'readonly' : ''}></label>`;
 }
 
 function openStudentDialog(record = null, newLeave = false) {
@@ -461,13 +556,14 @@ function openStudentDialog(record = null, newLeave = false) {
     const memberMode = state.session.role !== 'owner';
     $('#formTitle').textContent = newLeave ? `新增请假 · ${record.name}`
         : record ? (memberMode ? '修改本人内容' : `编辑 ${record.name}`) : '新增学生';
-    const identity = fields.slice(0, 9), leave = fields.slice(9);
     $('#studentError').hidden = true;
     $('#saveStudentButton').textContent = record && !newLeave ? '保存修改' : '生成新链接';
     $('#studentFields').innerHTML = `<details class="editor-section" ${!record ? 'open' : ''}>
         <summary>学生信息<span>${record ? `${escapeHtml(record.name)} · ${escapeHtml(record.studentId)}` : '先填写学生档案'}</span></summary>
-        <div class="form-grid">${identity.map(field => inputMarkup(field, record, memberMode, newLeave)).join('')}</div></details>
-        <fieldset class="editor-section"><legend>本次请假</legend><div class="form-grid">${leave.map(field => inputMarkup(field, record, memberMode, newLeave)).join('')}</div></fieldset>
+        <div class="form-grid">${identityFields.map(field => inputMarkup(field, record, memberMode, newLeave)).join('')}</div></details>
+        <fieldset class="editor-section"><legend>本次请假</legend><div class="form-grid">${leaveFields.map(field => inputMarkup(field, record, memberMode, newLeave)).join('')}</div></fieldset>
+        <fieldset class="editor-section"><legend>黄色提示与说明文案</legend><div class="form-grid">${wordingFields.map(field => inputMarkup(field, record, memberMode, newLeave)).join('')}</div></fieldset>
+        <fieldset class="editor-section"><legend>销假信息（选填）</legend><div class="form-grid">${cancellationFields.map(field => inputMarkup(field, record, memberMode, newLeave)).join('')}</div></fieldset>
         ${attachmentEditorMarkup()}`;
     const items = !newLeave && Array.isArray(record?.attachments)
         ? record.attachments.map(item => ({ id: item.id, url: item.url })) : [];
@@ -492,6 +588,7 @@ async function saveStudent(event) {
             data.attachments = attachments.items.map(item => item.id ? { id: item.id } : { data: item.data });
         }
         data.needLeaveSchool = data.needLeaveSchool === 'true';
+        if (data.ruleEnabledAt) data.ruleEnabledAt = new Date(data.ruleEnabledAt).toISOString();
         if (!data.startAt || !data.endAt || new Date(data.endAt) <= new Date(data.startAt)) throw new Error('结束时间必须晚于开始时间。');
         data.startAt = new Date(data.startAt).toISOString();
         data.endAt = new Date(data.endAt).toISOString();
@@ -511,14 +608,15 @@ async function saveStudent(event) {
         state.logsLoaded = false;
         $('#studentDialog').close();
         if (!editing && state.session.role === 'member') focusNewOwnRecord(response.record.shareId);
-        if (!editing && state.session.role === 'owner') {
+        if (state.session.role === 'owner') {
             state.historyStudentId = response.record.studentId;
             state.historyPage = 1;
-            renderHistory();
-            if (!$('#historyDialog').open) $('#historyDialog').showModal();
+            if ($('#historyDialog').open) renderHistory();
         }
         synced('已保存');
-        showToast(editing ? '记录已更新，链接保持不变' : '请假记录已新增，链接已自动生成');
+        showToast(editing ? '记录已更新，分享二维码已生成' : '请假记录已新增，分享二维码已生成');
+        // After filling the form, show the QR code and the forwardable link together.
+        openLinkDialog(response.record);
         // Reassignment can change retention order across two students; reconcile it.
         if (editing && editing.studentId !== response.record.studentId) loadStudents().catch(() => notice('保存已完成，请刷新确认学生归属。'));
     } catch (error) {
@@ -769,6 +867,7 @@ $$('.tabs button').forEach((button) => button.addEventListener('click', () => sw
 $('#refreshButton').addEventListener('click', refreshPage);
 $('#retryButton').addEventListener('click', refreshPage);
 $('#selectLinkButton').addEventListener('click', () => { $('#shareLink').focus(); $('#shareLink').select(); });
+$('#downloadQrButton').addEventListener('click', downloadShareQr);
 $('#copyShareButton').addEventListener('click', async () => {
     try { await navigator.clipboard.writeText($('#shareLink').value); showToast('分享链接已复制'); }
     catch { $('#shareLink').focus(); $('#shareLink').select(); showToast('请选中或长按链接复制'); }
@@ -819,12 +918,7 @@ document.addEventListener('click', async (event) => {
     if (copyButton) {
         const record = state.index.byId.get(copyButton.dataset.copy);
         if (!record) return;
-        const url = shareUrl(record);
-        try { await navigator.clipboard.writeText(url); showToast('分享链接已复制'); }
-        catch {
-            openLinkDialog(record);
-            $('#shareLink').focus(); $('#shareLink').select();
-        }
+        openLinkDialog(record);
         return;
     }
     const stateButton = event.target.closest('[data-state]');
